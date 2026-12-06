@@ -33,13 +33,13 @@ The site counts page views and events with [GoatCounter](https://www.goatcounter
 
 **admin.html** shows it all on the site itself: visitors and page views over time, most-viewed courses and departments, searches, clicks out, budget use, traffic sources, devices, locations and time of day, for the last 7, 30 or 90 days or all time, with CSV downloads. Open `https://1sxac.github.io/ut-booklist/admin.html` and enter the analytics password.
 
-How it works: the **Update analytics** workflow (`.github/workflows/update-analytics.yml`) runs every hour. It exports every pageview and event from GoatCounter, drops bots, encrypts the result with the analytics password (AES-256-GCM), and saves it to the `analytics-data` branch (one commit, replaced each time). admin.html downloads that file and decrypts it in the browser. Without the password the file can't be read.
+How it works: the **Update analytics** workflow (`.github/workflows/update-analytics.yml`) runs every hour. It reads GoatCounter's stats API (every day since counting began: visits per page and event by day and hour, plus referrers, browsers, systems, screen sizes and locations), encrypts the result with the analytics password (AES-256-GCM), and saves it to the `analytics-data` branch (one commit, replaced each time). admin.html downloads that file and decrypts it in the browser. Without the password the file can't be read.
 
 Setup, once (Settings → Secrets and variables → Actions → Secrets → New repository secret):
 
 | Secret | What to put in it |
 |---|---|
-| `GOATCOUNTER_TOKEN` | A GoatCounter API key that can export data (utbooklist.goatcounter.com → your name in the top menu → API) |
+| `GOATCOUNTER_TOKEN` | A GoatCounter API key with the "Read statistics" permission (utbooklist.goatcounter.com → Settings → API) |
 | `ANALYTICS_PASSWORD` | The password you'll type on admin.html (8+ characters). Changing it later just takes effect on the next hourly run. |
 
 ## Updating course data

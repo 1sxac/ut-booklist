@@ -126,16 +126,13 @@ td .mini i{display:block;height:100%;background:var(--accent);border-radius:3px}
 .hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:110px;margin-top:6px}
 .hours i{display:block;background:var(--accent);border-radius:2px 2px 0 0;min-height:2px}
 .hlab{display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:4px}
-.recent{display:grid;gap:8px;margin:0;padding:0;list-style:none;font-size:14px}
-.recent li{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:10px;align-items:baseline}
-.recent .when{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
-.recent .pg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.recent .ctx{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.hours.wk{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.hlab.wk{grid-template-columns:repeat(7,1fr);text-align:center}
 .tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12.5px;padding:7px 10px;border-radius:8px;max-width:300px;box-shadow:var(--shadow)}
 footer{border-top:1px solid var(--line);padding-block:22px 40px;color:var(--muted);font-size:13px}
 footer p{margin:0 0 8px;max-width:90ch}
 @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){.tools{margin-left:0;width:100%}.seg{width:100%}.seg button{flex:1;padding:7px 6px}.tile .v{font-size:22px}.recent li{grid-template-columns:70px minmax(0,1fr)}.recent .ctx{grid-column:2}}
+@media (max-width:560px){.tools{margin-left:0;width:100%}.seg{width:100%}.seg button{flex:1;padding:7px 6px}.tile .v{font-size:22px}}
 </style>
 </head>
 <body>
@@ -168,7 +165,7 @@ footer p{margin:0 0 8px;max-width:90ch}
 </main>
 
 <footer class="wrap">
-  <p><b>About these numbers.</b> Data comes from GoatCounter and refreshes every hour. A visitor is one GoatCounter session, which is close to, but not exactly, one person. Bot traffic is left out. Times are Austin time.</p>
+  <p><b>About these numbers.</b> Data comes from GoatCounter, all the way back to when counting began, and refreshes every hour. A page visit is one person viewing one page; reloads and repeat views in the same session aren't counted again. Bot traffic is left out. Times are Austin time.</p>
   <p id="skipnote"></p>
   <p>The data file is public on GitHub but encrypted with your password; without it, it can't be read. This page doesn't count visits itself.</p>
 </footer>
@@ -204,64 +201,62 @@ async function decryptEnv(env, password){
 }
 const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
 
-/* ---------------- shaping the rows ---------------- */
-const DEV = ["Unknown", "Phone", "Tablet", "Desktop"];
+/* ---------------- shaping the data ---------------- */
+// The file holds GoatCounter's own counts: visits per page and per event for every day, visits per
+// hour, and referrers/browsers/systems/screens/locations for the last 7, 30 and 90 days and all time.
 function prep(d){
-  const dayFmt = new Intl.DateTimeFormat("en-CA", {timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short"});
-  const hc = new Map();
-  const info = tm => { const h = Math.floor(tm / 60); let v = hc.get(h); if (!v){ const p = {}; for (const x of dayFmt.formatToParts(new Date(h * 3600000))) p[x.type] = x.value; v = {day: p.year + "-" + p.month + "-" + p.day, hour: +p.hour % 24, wd: p.weekday}; hc.set(h, v); } return v; };
-  const D = d.dict;
-  d.R = d.rows.map(r => { const i = info(r[0]); let p = D.path[r[1]]; if (r[2] && p.startsWith("/")) p = p.slice(1);
-    return {t: r[0], day: i.day, hour: i.hour, wd: i.wd, p, ev: r[2], s: r[3], ref: D.ref[r[4]], br: D.browser[r[5]], os: D.system[r[6]], dev: r[7], loc: D.loc[r[8]]}; });
+  if (d.v !== 2) { const e = new Error("old-format"); e.oldFormat = true; throw e; }
+  d.titles = {};
+  d.P = d.paths.map(x => {
+    let p = x.p || ""; if (x.e && p.startsWith("/")) p = p.slice(1);
+    if (!x.e && x.t) d.titles[p] = x.t;
+    return {p, e: !!x.e, days: x.d.map(([i, n]) => [d.days[i], n])};
+  });
+  d.H = (d.hours || []).map(([i, a]) => [d.days[i], a]);
   return d;
 }
 const dayAdd = (k, n) => { const x = new Date(k + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const todayKey = () => new Intl.DateTimeFormat("en-CA", {timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit"}).format(new Date());
 function window_(range){
-  const lastDay = DATA.R.length ? DATA.R[DATA.R.length - 1].day : "";
+  const lastDay = DATA.days.length ? DATA.days[DATA.days.length - 1] : "";
   const end = lastDay > todayKey() ? lastDay : todayKey();
-  if (range === "all"){ const start = DATA.R.length ? DATA.R[0].day : end; return {start, end, prev: null}; }
+  if (range === "all"){ const start = DATA.days.length ? DATA.days[0] : end; return {start, end, prev: null}; }
   const n = +range, start = dayAdd(end, -(n - 1));
   return {start, end, prev: {start: dayAdd(start, -n), end: dayAdd(start, -1)}};
 }
-const inWin = (rows, w) => rows.filter(r => r.day >= w.start && r.day <= w.end);
-
-function stats(rows){
-  const pv = rows.filter(r => !r.ev), evs = rows.filter(r => r.ev);
-  const sess = new Set(pv.filter(r => r.s >= 0).map(r => r.s));
-  const ev = new Map();      // kind -> Map(label -> {n, s:Set})
-  for (const r of evs){
-    const i = r.p.indexOf("/"), kind = i < 0 ? r.p : r.p.slice(0, i), label = i < 0 ? "" : r.p.slice(i + 1);
+const BUY = ["co-op-link", "vitalsource-link", "coursepack-link"];
+function stats(w){
+  const pages = new Map(), ev = new Map(), byDay = new Map();
+  for (const x of DATA.P){
+    let n = 0;
+    for (const [k, c] of x.days) if (k >= w.start && k <= w.end){ n += c; if (!x.e) byDay.set(k, (byDay.get(k) || 0) + c); }
+    if (!n) continue;
+    if (!x.e){ pages.set(x.p, (pages.get(x.p) || 0) + n); continue; }
+    const i = x.p.indexOf("/"), kind = i < 0 ? x.p : x.p.slice(0, i), label = i < 0 ? "" : x.p.slice(i + 1);
     if (!ev.has(kind)) ev.set(kind, new Map());
-    const m = ev.get(kind); if (!m.has(label)) m.set(label, {n: 0, s: new Set()});
-    const x = m.get(label); x.n++; if (r.s >= 0) x.s.add(r.s);
+    ev.get(kind).set(label, (ev.get(kind).get(label) || 0) + n);
   }
-  const evN = k => ev.has(k) ? [...ev.get(k).values()].reduce((a, x) => a + x.n, 0) : 0;
-  const evSess = k => { const s = new Set(); if (ev.has(k)) for (const x of ev.get(k).values()) for (const y of x.s) s.add(y); return s.size; };
-  return {pv, evs, visitors: sess.size, views: pv.length, ev, evN, evSess,
-          courseViews: pv.filter(r => r.p.startsWith("/course/")).length,
-          planners: evSess("budget-add"), buyClicks: evN("co-op-link") + evN("vitalsource-link") + evN("coursepack-link")};
+  const evN = k => ev.has(k) ? [...ev.get(k).values()].reduce((a, n) => a + n, 0) : 0;
+  const sumWhere = f => { let n = 0; for (const [p, c] of pages) if (f(p)) n += c; return n; };
+  const courses = [...pages].filter(([p]) => p.startsWith("/course/"));
+  return {pages, ev, evN, byDay, sumWhere, visits: sumWhere(() => true),
+          courseViews: courses.reduce((a, [, n]) => a + n, 0), courseCount: courses.length,
+          buyClicks: BUY.reduce((a, k) => a + evN(k), 0), searches: evN("search") + evN("search-no-results"), budgetAdds: evN("budget-add")};
 }
-function tally(rows, keyFn){
-  const m = new Map();
-  for (const r of rows){ const k = keyFn(r); if (k == null) continue; if (!m.has(k)) m.set(k, {n: 0, s: new Set()}); const x = m.get(k); x.n++; if (r.s >= 0) x.s.add(r.s); }
-  return [...m.entries()].map(([k, x]) => ({k, n: x.n, v: x.s.size})).sort((a, b) => b.n - a.n || String(a.k).localeCompare(String(b.k)));
-}
-function firstOfSession(rows){ const m = new Map(); for (const r of rows) if (r.s >= 0 && !m.has(r.s)) m.set(r.s, r); return [...m.values()]; }
+const sorted = m => [...m.entries()].map(([k, n]) => ({k, n})).sort((a, b) => b.n - a.n || String(a.k).localeCompare(String(b.k)));
 const titleOf = p => (DATA.titles && DATA.titles[p]) || p;
 const courseTitle = code => { const t = titleOf("/course/" + code); const i = t.indexOf(" · "); return i < 0 ? "" : t.slice(i + 3); };
 const deptOf = code => code.split(" ").slice(0, -1).join(" ") || code;
 const deptName = d => { const t = DATA.titles && DATA.titles["/major/" + d]; if (!t) return ""; const m = t.match(/ · (.+?)( dashboard)?$/); return m ? m[1] : ""; };
-const US = {AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"Washington, D.C.",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming",PR:"Puerto Rico"};
-let regionNames = null; try { regionNames = new Intl.DisplayNames(["en"], {type: "region"}); } catch (e) {}
-const locName = l => { if (!l) return "Unknown"; const [c, s] = l.split("-"); if (c === "US" && s) return (US[s] || s) + ", US"; let n = c; try { n = regionNames ? regionNames.of(c) : c; } catch (e) {} return s ? n + " (" + s + ")" : n; };
 const PAGE_NAMES = [["/", "Home (Find a course)"], ["/majors", "Majors list"], ["/budget", "Your budget"], ["/cheaper-materials", "Cheaper materials"]];
+const SIZES = {phone: "Phones", tablet: "Tablets and small laptops", desktop: "Laptops and desktops", desktophd: "Large monitors", unknown: "Unknown"};
+const dims = (name, n) => ((DATA.dims[RANGE] || {})[name] || []).slice(0, n || 50);
 
 /* ---------------- drawing ---------------- */
 function blist(items, opts = {}){
   if (!items.length) return '<div class="empty">' + (opts.empty || "Nothing yet in this period.") + "</div>";
   const max = Math.max(...items.map(x => x.n), 1);
-  return '<ul class="blist' + (opts.info ? " info" : "") + '">' + items.map(x => '<li title="' + esc(x.tip || "") + '"><span class="lab">' + (x.html || esc(x.label)) + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + '</span><span class="val">' + fmt(x.n) + (x.v != null ? "<small>" + fmt(x.v) + " visitor" + (x.v === 1 ? "" : "s") + "</small>" : "") + '</span><span class="meter"><i style="width:' + (x.n / max * 100).toFixed(1) + '%"></i></span></li>').join("") + "</ul>";
+  return '<ul class="blist' + (opts.info ? " info" : "") + '">' + items.map(x => '<li title="' + esc(x.tip || "") + '"><span class="lab">' + (x.html || esc(x.label)) + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + '</span><span class="val">' + fmt(x.n) + '</span><span class="meter"><i style="width:' + (x.n / max * 100).toFixed(1) + '%"></i></span></li>').join("") + "</ul>";
 }
 function delta(cur, prev){
   if (prev == null) return "";
@@ -269,49 +264,42 @@ function delta(cur, prev){
   const p = Math.round((cur - prev) / prev * 100);
   return p === 0 ? "same as previous period" : '<span class="' + (p > 0 ? "up" : "down") + '">' + (p > 0 ? "▲ " : "▼ ") + Math.abs(p) + "%</span> vs. previous period";
 }
-function trafficChart(w, rows){
-  const days = []; for (let k = w.start; k <= w.end; k = dayAdd(k, 1)) days.push(k);
-  const by = new Map(days.map(k => [k, {v: new Set(), n: 0}]));
-  for (const r of rows) if (!r.ev && by.has(r.day)){ const x = by.get(r.day); x.n++; if (r.s >= 0) x.v.add(r.s); }
-  const pts = days.map(k => ({k, vis: by.get(k).v.size, pv: by.get(k).n}));
-  const W = 760, H = 250, L = 44, R = 70, T = 16, B = 30;
-  const ymax = Math.max(4, ...pts.map(p => p.pv)) * 1.1;
+const fmtShort = k => new Date(k + "T12:00:00Z").toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"});
+function trafficChart(w, S){
+  const pts = []; for (let k = w.start; k <= w.end; k = dayAdd(k, 1)) pts.push({k, n: S.byDay.get(k) || 0});
+  const W = 760, H = 250, L = 44, R = 20, T = 16, B = 30;
+  const top = Math.max(4, ...pts.map(p => p.n)), ymax = top * 1.1;
   const x = i => L + (pts.length < 2 ? (W - L - R) / 2 : i / (pts.length - 1) * (W - L - R));
   const y = v => T + (1 - v / ymax) * (H - T - B);
-  const line = key => pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p[key]).toFixed(1)).join(" ");
-  const area = "M" + x(0).toFixed(1) + " " + y(0).toFixed(1) + " " + pts.map((p, i) => "L" + x(i).toFixed(1) + " " + y(p.vis).toFixed(1)).join(" ") + " L" + x(pts.length - 1).toFixed(1) + " " + y(0).toFixed(1) + "Z";
-  const ticks = [0, ymax / 1.1 / 2, ymax / 1.1].map(v => Math.round(v));
-  const grid = [...new Set(ticks)].map(v => '<line class="gl" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/><text class="ax" x="' + (L - 8) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + fmt(v) + "</text>").join("");
+  const line = pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p.n).toFixed(1)).join(" ");
+  const area = "M" + x(0).toFixed(1) + " " + y(0).toFixed(1) + " " + pts.map((p, i) => "L" + x(i).toFixed(1) + " " + y(p.n).toFixed(1)).join(" ") + " L" + x(pts.length - 1).toFixed(1) + " " + y(0).toFixed(1) + "Z";
+  const ticks = [...new Set([0, Math.round(top / 2), top])];
+  const grid = ticks.map(v => '<line class="gl" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/><text class="ax" x="' + (L - 8) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + fmt(v) + "</text>").join("");
   const step = Math.max(1, Math.ceil(pts.length / 7));
-  const xl = pts.map((p, i) => (i % step === 0 || i === pts.length - 1) && !(i !== pts.length - 1 && pts.length - 1 - i < step / 2) ? '<text class="ax" x="' + x(i).toFixed(1) + '" y="' + (H - B + 17) + '" text-anchor="middle">' + new Date(p.k + "T12:00:00Z").toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"}) + "</text>" : "").join("");
-  const last = pts[pts.length - 1];
-  const labels = '<text class="dl" x="' + (x(pts.length - 1) + 8) + '" y="' + (y(last.pv) + 4).toFixed(1) + '" fill="var(--info)">Views</text><text class="dl" x="' + (x(pts.length - 1) + 8) + '" y="' + (Math.max(y(last.vis) + 4, y(last.pv) + 18)).toFixed(1) + '" fill="var(--accent-ink)">Visitors</text>';
-  window.__pts = pts;
-  return '<div class="legend"><span><i style="background:var(--accent)"></i>Visitors</span><span><i style="background:var(--info)"></i>Page views</span></div>' +
-    '<svg class="chart" id="traffic" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Visitors and page views per day. ' + fmt(pts.reduce((a, p) => a + p.pv, 0)) + ' page views in this period.">' + grid +
+  const xl = pts.map((p, i) => (i % step === 0 || i === pts.length - 1) && !(i !== pts.length - 1 && pts.length - 1 - i < step / 2) ? '<text class="ax" x="' + x(i).toFixed(1) + '" y="' + (H - B + 17) + '" text-anchor="' + (i === pts.length - 1 && pts.length > 1 ? "end" : "middle") + '">' + fmtShort(p.k) + "</text>" : "").join("");
+  window.__pts = pts; window.__geo = {W, L, R, x, y};
+  const total = pts.reduce((a, p) => a + p.n, 0);
+  return '<svg class="chart" id="traffic" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Page visits per day: ' + fmt(total) + ' in this period.">' + grid +
     '<line class="base" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '"/>' + xl +
-    '<path class="area" d="' + area + '"/><path class="ln s2" d="' + line("pv") + '"/><path class="ln s1" d="' + line("vis") + '"/>' + labels +
-    '<line class="xh" id="xh" y1="' + T + '" y2="' + (H - B) + '" visibility="hidden"/><circle class="dot2" id="d2" r="4.5" visibility="hidden"/><circle class="dot1" id="d1" r="4.5" visibility="hidden"/>' +
+    '<path class="area" d="' + area + '"/><path class="ln s1" d="' + line + '"/>' +
+    '<line class="xh" id="xh" y1="' + T + '" y2="' + (H - B) + '" visibility="hidden"/><circle class="dot1" id="d1" r="4.5" visibility="hidden"/>' +
     '<rect id="hit" x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="transparent"/></svg>';
 }
 function wireChart(){
   const svg = $("#traffic"); if (!svg) return;
-  const pts = window.__pts, tip = $("#tip");
-  const W = 760, L = 44, R = 70;
-  const hide = () => { tip.hidden = true; ["#xh", "#d1", "#d2"].forEach(s => svg.querySelector(s).setAttribute("visibility", "hidden")); };
+  const pts = window.__pts, g = window.__geo, tip = $("#tip");
+  const hide = () => { tip.hidden = true; ["#xh", "#d1"].forEach(s => svg.querySelector(s).setAttribute("visibility", "hidden")); };
   svg.addEventListener("pointermove", e => {
-    const box = svg.getBoundingClientRect(), vx = (e.clientX - box.left) / box.width * W;
-    const i = pts.length < 2 ? 0 : Math.max(0, Math.min(pts.length - 1, Math.round((vx - L) / (W - L - R) * (pts.length - 1))));
-    const p = pts[i], d1 = svg.querySelector("#d1"), d2 = svg.querySelector("#d2"), xh = svg.querySelector("#xh");
-    const path1 = svg.querySelector(".s1"), seg = path1.getAttribute("d").split(/[ML]/).filter(Boolean)[i].trim().split(" ");
-    const seg2 = svg.querySelector(".s2").getAttribute("d").split(/[ML]/).filter(Boolean)[i].trim().split(" ");
-    xh.setAttribute("x1", seg[0]); xh.setAttribute("x2", seg[0]); xh.setAttribute("visibility", "visible");
-    d1.setAttribute("cx", seg[0]); d1.setAttribute("cy", seg[1]); d1.setAttribute("visibility", "visible");
-    d2.setAttribute("cx", seg2[0]); d2.setAttribute("cy", seg2[1]); d2.setAttribute("visibility", "visible");
-    tip.innerHTML = "<b>" + new Date(p.k + "T12:00:00Z").toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric", timeZone: "UTC"}) + "</b><br>" + fmt(p.vis) + " visitor" + (p.vis === 1 ? "" : "s") + " · " + fmt(p.pv) + " page view" + (p.pv === 1 ? "" : "s");
+    const box = svg.getBoundingClientRect(), vx = (e.clientX - box.left) / box.width * g.W;
+    const i = pts.length < 2 ? 0 : Math.max(0, Math.min(pts.length - 1, Math.round((vx - g.L) / (g.W - g.L - g.R) * (pts.length - 1))));
+    const p = pts[i], cx = g.x(i).toFixed(1), cy = g.y(p.n).toFixed(1);
+    const xh = svg.querySelector("#xh"), d1 = svg.querySelector("#d1");
+    xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("visibility", "visible");
+    d1.setAttribute("cx", cx); d1.setAttribute("cy", cy); d1.setAttribute("visibility", "visible");
+    tip.innerHTML = "<b>" + new Date(p.k + "T12:00:00Z").toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric", timeZone: "UTC"}) + "</b><br>" + fmt(p.n) + " page visit" + (p.n === 1 ? "" : "s");
     tip.hidden = false;
     const tx = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
-    tip.style.left = tx + "px"; tip.style.top = (e.clientY - tip.offsetHeight - 12) + "px";
+    tip.style.left = tx + "px"; tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + "px";
   });
   svg.addEventListener("pointerleave", hide);
 }
@@ -326,81 +314,91 @@ function download(id){
 let showAllCourses = false;
 
 function render(){
-  const w = window_(RANGE), rows = inWin(DATA.R, w), S = stats(rows);
-  const P = w.prev ? stats(inWin(DATA.R, w.prev)) : null;
+  const w = window_(RANGE), S = stats(w);
+  // Compare with the previous period only when GoatCounter was already counting for all of it.
+  const P = w.prev && DATA.days.length && w.prev.start >= DATA.days[0] ? stats(w.prev) : null;
   document.querySelectorAll("[data-range]").forEach(b => b.setAttribute("aria-pressed", b.dataset.range === RANGE));
   const rangeTxt = RANGE === "all" ? "All time" : "Last " + RANGE + " days";
   const fmtDay = k => new Date(k + "T12:00:00Z").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"});
-  const tile = (v, k, cur, prev) => '<div class="tile"><div class="v">' + v + '</div><div class="k">' + k + '</div><div class="d">' + (P ? delta(cur, prev) : "&nbsp;") + "</div></div>";
+  const tile = (v, k, cur, prev, tip) => '<div class="tile"' + (tip ? ' title="' + esc(tip) + '"' : "") + '><div class="v">' + v + '</div><div class="k">' + k + '</div><div class="d">' + (P ? delta(cur, prev) : w.prev ? "no earlier data to compare" : "&nbsp;") + "</div></div>";
+  const span = w.start + "_to_" + w.end;
 
   // courses
-  const courses = tally(S.pv.filter(r => r.p.startsWith("/course/")), r => r.p.slice(8));
+  const courses = sorted(new Map([...S.pages].filter(([p]) => p.startsWith("/course/")).map(([p, n]) => [p.slice(8), n])));
   const cmax = Math.max(1, ...courses.map(c => c.n));
-  const buyBy = new Map(); for (const k of ["co-op-link", "vitalsource-link", "coursepack-link"]) if (S.ev.has(k)) for (const [lab, x] of S.ev.get(k)) buyBy.set(lab, (buyBy.get(lab) || 0) + x.n);
+  const buyBy = new Map(); for (const k of BUY) if (S.ev.has(k)) for (const [lab, n] of S.ev.get(k)) buyBy.set(lab, (buyBy.get(lab) || 0) + n);
   const addBy = S.ev.get("budget-add") || new Map();
-  CSV.courses = {name: "most-viewed-courses_" + w.start + "_to_" + w.end + ".csv", rows: [["Course", "Title", "Department", "Page views", "Visitors", "Clicks to buy", "Added to a budget"]].concat(courses.map(c => [c.k, courseTitle(c.k), deptOf(c.k), c.n, c.v, buyBy.get(c.k) || 0, addBy.has(c.k) ? addBy.get(c.k).n : 0]))};
+  CSV.courses = {name: "most-viewed-courses_" + span + ".csv", rows: [["Course", "Title", "Department", "Page visits", "Clicks to buy", "Added to a budget"]].concat(courses.map(c => [c.k, courseTitle(c.k), deptOf(c.k), c.n, buyBy.get(c.k) || 0, addBy.get(c.k) || 0]))};
   const shown = showAllCourses ? courses : courses.slice(0, 15);
-  const courseTable = courses.length ? '<div class="tablewrap"><table><thead><tr><th>#</th><th>Course</th><th class="r">Views</th><th class="r">Visitors</th><th class="r">Buy clicks</th><th class="r">Budgets</th><th style="width:22%"></th></tr></thead><tbody>' +
-    shown.map((c, i) => '<tr><td class="mono muted">' + (i + 1) + '</td><td><a class="code" href="' + SITE + "#course-" + encodeURIComponent(c.k.replace(/ /g, "_")) + '" target="_blank" rel="noopener">' + esc(c.k) + '</a> <span class="t">' + esc(courseTitle(c.k).toLowerCase()) + '</span></td><td class="r">' + fmt(c.n) + '</td><td class="r">' + fmt(c.v) + '</td><td class="r">' + fmt(buyBy.get(c.k) || 0) + '</td><td class="r">' + fmt(addBy.has(c.k) ? addBy.get(c.k).n : 0) + '</td><td><div class="mini"><i style="width:' + (c.n / cmax * 100).toFixed(1) + '%"></i></div></td></tr>').join("") +
+  const courseTable = courses.length ? '<div class="tablewrap"><table><thead><tr><th>#</th><th>Course</th><th class="r">Visits</th><th class="r">Buy clicks</th><th class="r">Budgets</th><th style="width:24%"></th></tr></thead><tbody>' +
+    shown.map((c, i) => '<tr><td class="mono muted">' + (i + 1) + '</td><td><a class="code" href="' + SITE + "#course-" + encodeURIComponent(c.k.replace(/ /g, "_")) + '" target="_blank" rel="noopener">' + esc(c.k) + '</a> <span class="t">' + esc(courseTitle(c.k).toLowerCase()) + '</span></td><td class="r">' + fmt(c.n) + '</td><td class="r">' + fmt(buyBy.get(c.k) || 0) + '</td><td class="r">' + fmt(addBy.get(c.k) || 0) + '</td><td><div class="mini"><i style="width:' + (c.n / cmax * 100).toFixed(1) + '%"></i></div></td></tr>').join("") +
     "</tbody></table></div>" + (courses.length > 15 ? '<button type="button" class="btn ghost sm more" id="morecourses">' + (showAllCourses ? "Show top 15" : "Show all " + fmt(courses.length) + " courses") + "</button>" : "") : '<div class="empty">No course pages viewed in this period.</div>';
 
   // departments, pages
-  const depts = tally(S.pv.filter(r => r.p.startsWith("/course/") || r.p.startsWith("/major/")), r => deptOf(r.p.startsWith("/major/") ? r.p.slice(7) + " x" : r.p.slice(8))).slice(0, 10);
-  const pages = PAGE_NAMES.map(([p, label]) => { const x = tally(S.pv.filter(r => r.p === p), () => p)[0]; return {label, n: x ? x.n : 0, v: x ? x.v : 0}; })
-    .concat([{label: "Course pages", n: S.courseViews, v: new Set(S.pv.filter(r => r.p.startsWith("/course/")).map(r => r.s)).size},
-             {label: "Department dashboards", n: S.pv.filter(r => r.p.startsWith("/major/")).length, v: new Set(S.pv.filter(r => r.p.startsWith("/major/")).map(r => r.s)).size}])
-    .sort((a, b) => b.n - a.n);
-  const evList = (k, n, map) => { const m = S.ev.get(k); if (!m) return []; return [...m.entries()].map(([lab, x]) => ({label: map ? map(lab) : lab, n: x.n, v: x.s.size})).sort((a, b) => b.n - a.n).slice(0, n || 12); };
+  const dm = new Map(); for (const [p, n] of S.pages){ const d = p.startsWith("/course/") ? deptOf(p.slice(8)) : p.startsWith("/major/") ? p.slice(7) : null; if (d) dm.set(d, (dm.get(d) || 0) + n); }
+  const depts = sorted(dm).slice(0, 10);
+  const pageList = PAGE_NAMES.map(([p, label]) => ({label, n: S.pages.get(p) || 0}))
+    .concat([{label: "Course pages", n: S.courseViews}, {label: "Department dashboards", n: S.sumWhere(p => p.startsWith("/major/"))},
+             {label: "Other pages", n: S.sumWhere(p => !PAGE_NAMES.some(([q]) => q === p) && !p.startsWith("/course/") && !p.startsWith("/major/"))}])
+    .filter(p => p.n).sort((a, b) => b.n - a.n);
+  CSV.pages = {name: "all-pages-and-events_" + span + ".csv", rows: [["Type", "Path", "Title", "Visits"]].concat(
+    sorted(S.pages).map(x => ["page", x.k, titleOf(x.k), x.n]),
+    [...S.ev].flatMap(([kind, m]) => sorted(m).map(x => ["event", kind + "/" + x.k, "", x.n])))};
+  const evList = (k, n) => S.ev.has(k) ? sorted(S.ev.get(k)).slice(0, n || 12).map(x => ({label: x.k || "(blank)", n: x.n})) : [];
   const searches = evList("search", 12), misses = evList("search-no-results", 12);
-  CSV.searches = {name: "searches_" + w.start + "_to_" + w.end + ".csv", rows: [["Type", "Search", "Times", "Visitors"]].concat(evList("search", 1e6).map(x => ["found a course", x.label, x.n, x.v]), evList("search-no-results", 1e6).map(x => ["no results", x.label, x.n, x.v]))};
+  CSV.searches = {name: "searches_" + span + ".csv", rows: [["Type", "Search", "Times"]].concat(evList("search", 1e6).map(x => ["found a course", x.label, x.n]), evList("search-no-results", 1e6).map(x => ["no results", x.label, x.n]))};
   const OUT = [["co-op-link", "University Co-op"], ["vitalsource-link", "VitalSource"], ["coursepack-link", "Coursepack shops"], ["syllabus-link", "Syllabi"], ["resource-link", "Cheaper-materials resources"], ["other-link", "Other sites"]];
-  const outs = OUT.map(([k, label]) => ({label, n: S.evN(k), v: S.evSess(k)})).filter(x => x.n);
-  const buyCourses = [...buyBy.entries()].map(([k, n]) => ({label: k, n})).sort((a, b) => b.n - a.n).slice(0, 8);
+  const outs = OUT.map(([k, label]) => ({label, n: S.evN(k)})).filter(x => x.n);
+  const buyCourses = sorted(buyBy).slice(0, 8).map(x => ({label: x.k, n: x.n}));
   const adds = evList("budget-add", 8), resources = evList("resource-link", 8);
-  const budgetViews = S.pv.filter(r => r.p === "/budget"), budgetVis = new Set(budgetViews.map(r => r.s)).size;
+  const budgetVisits = S.pages.get("/budget") || 0;
 
-  // visitors: sources, devices, places, time
-  const firsts = firstOfSession(rows);
-  const refs = tally(firsts, r => r.ref || "Direct or unknown").slice(0, 8).map(x => ({label: x.k, n: x.n}));
-  const devs = tally(firsts, r => DEV[r.dev] || "Unknown").map(x => ({label: x.k, n: x.n}));
-  const brs = tally(firsts, r => r.br || "Unknown").slice(0, 6).map(x => ({label: x.k, n: x.n}));
-  const oss = tally(firsts, r => r.os || "Unknown").slice(0, 6).map(x => ({label: x.k, n: x.n}));
-  const locs = tally(firsts, r => locName(r.loc)).slice(0, 10).map(x => ({label: x.k, n: x.n}));
-  const hours = Array(24).fill(0); for (const r of S.pv) hours[r.hour]++;
-  const hmax = Math.max(1, ...hours);
-  const peak = hours.indexOf(Math.max(...hours));
+  // visitors: sources, devices, places (GoatCounter's own breakdowns for this range)
+  const refs = dims("toprefs", 10).map(([name, scheme, n]) => ({label: name || "Direct, bookmarks or apps", n}));
+  const devs = dims("sizes").map(([id, , n]) => ({label: SIZES[id] || id, n})).sort((a, b) => b.n - a.n);
+  const brs = dims("browsers", 6).map(([name, , n]) => ({label: name || "Unknown", n}));
+  const oss = dims("systems", 6).map(([name, , n]) => ({label: name || "Unknown", n}));
+  const locs = dims("locations", 10).map(([name, id, n]) => ({label: name || id || "Unknown", n}));
+  const camps = dims("campaigns", 8).map(([name, , n]) => ({label: name, n}));
+  const asOf = DATA.dims_as_of && DATA.dims_as_of !== todayKey() ? " · as of " + fmtShort(DATA.dims_as_of) : "";
+
+  // when
+  const hours = Array(24).fill(0); for (const [k, a] of DATA.H) if (k >= w.start && k <= w.end) a.forEach((n, h) => hours[h] += n || 0);
+  const hmax = Math.max(1, ...hours), peak = hours.indexOf(Math.max(...hours));
   const hourName = h => new Date(2020, 0, 1, h).toLocaleTimeString("en-US", {hour: "numeric"});
-  const recent = DATA.R.filter(r => !r.ev).slice(-12).reverse();
-  CSV.daily = {name: "daily-traffic_" + w.start + "_to_" + w.end + ".csv", rows: null};
+  const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], wdays = Array(7).fill(0);
+  for (const [k, n] of S.byDay) wdays[(new Date(k + "T12:00:00Z").getUTCDay() + 6) % 7] += n;
+  const wmax = Math.max(1, ...wdays), wpeak = wdays.indexOf(Math.max(...wdays));
+  const since = DATA.days.length ? fmtDay(DATA.days[0]) : "";
 
   $("#dash").innerHTML =
     '<div class="head"><div><div class="eyebrow">' + esc(rangeTxt) + " · " + fmtDay(w.start) + " – " + fmtDay(w.end) + '</div><h1>How students use the Course Booklist</h1></div>' +
-    '<div class="status">Updated ' + esc(ago(DATA.generated)) + " · refreshes hourly</div></div>" +
+    '<div class="status">Updated ' + esc(ago(DATA.generated)) + " · refreshes hourly" + (since ? " · counting since " + since : "") + "</div></div>" +
     '<div class="tiles">' +
-      tile(fmt(S.visitors), "Visitors", S.visitors, P && P.visitors) +
-      tile(fmt(S.views), "Page views", S.views, P && P.views) +
-      tile(S.visitors ? (S.views / S.visitors).toFixed(1) : "–", "Pages per visitor", S.visitors ? S.views / S.visitors : 0, P && (P.visitors ? P.views / P.visitors : 0)) +
+      tile(fmt(S.visits), "Page visits", S.visits, P && P.visits, "One person viewing one page. Reloads and repeat views in the same session aren't counted again.") +
       tile(fmt(S.courseViews), "Course pages viewed", S.courseViews, P && P.courseViews) +
-      tile(fmt(S.buyClicks), "Clicks to buy books", S.buyClicks, P && P.buyClicks) +
-      tile(fmt(S.planners), "Visitors who started a budget", S.planners, P && P.planners) +
+      tile(fmt(S.courseCount), "Different courses looked up", S.courseCount, P && P.courseCount) +
+      tile(fmt(S.buyClicks), "Clicks to buy books", S.buyClicks, P && P.buyClicks, "Clicks through to the University Co-op, VitalSource or a coursepack shop.") +
+      tile(fmt(S.searches), "Searches", S.searches, P && P.searches, "Tracked since Dec 5, 2026.") +
+      tile(fmt(S.budgetAdds), "Courses added to budgets", S.budgetAdds, P && P.budgetAdds) +
     "</div>" +
-    '<div class="card"><h3>Visitors and page views <span class="muted">per day</span><button type="button" class="btn ghost sm" data-csv="daily">Download CSV</button></h3>' + trafficChart(w, rows) + "</div>" +
+    '<div class="card"><h3>Page visits <span class="muted">per day</span><button type="button" class="btn ghost sm" data-csv="daily">Download CSV</button></h3>' + trafficChart(w, S) + "</div>" +
     '<div class="grid">' +
       '<div class="card span"><h3>Most-viewed courses <span class="muted">' + fmt(courses.length) + " course" + (courses.length === 1 ? "" : "s") + ' viewed</span><button type="button" class="btn ghost sm" data-csv="courses">Download CSV</button></h3>' +
         '<p class="help">Buy clicks are clicks through to the Co-op, VitalSource or a coursepack shop from that course. Budgets counts how often it was added to a budget plan.</p>' + courseTable + "</div>" +
-      '<div class="card"><h3>Departments <span class="muted">course and dashboard views</span></h3>' + blist(depts.map(d => ({label: d.k, sub: deptName(d.k), n: d.n, v: d.v}))) + "</div>" +
-      '<div class="card"><h3>Pages</h3>' + blist(pages.filter(p => p.n), {info: true}) + "</div>" +
-      '<div class="card"><h3>What students search for <button type="button" class="btn ghost sm" data-csv="searches">Download CSV</button></h3><p class="help">What people typed before picking a course.</p>' + blist(searches, {empty: "No searches recorded yet. This is new tracking, so it starts now."}) + "</div>" +
+      '<div class="card"><h3>Departments <span class="muted">course and dashboard visits</span></h3>' + blist(depts.map(d => ({label: d.k, sub: deptName(d.k), n: d.n}))) + "</div>" +
+      '<div class="card"><h3>Pages<button type="button" class="btn ghost sm" data-csv="pages">Download everything</button></h3>' + blist(pageList, {info: true}) + "</div>" +
+      '<div class="card"><h3>What students search for <button type="button" class="btn ghost sm" data-csv="searches">Download CSV</button></h3><p class="help">What people typed before picking a course. Tracked since Dec 5, 2026.</p>' + blist(searches, {empty: "No searches recorded in this period."}) + "</div>" +
       '<div class="card"><h3>Searches with no results</h3><p class="help">Courses or terms the site couldn\'t find: gaps worth filling.</p>' + blist(misses, {empty: "No dead-end searches in this period."}) + "</div>" +
-      '<div class="card"><h3>Clicks out</h3><div class="cols"><div><h4>Where they went</h4>' + blist(outs, {info: true, empty: "No clicks out yet."}) + "</div><div><h4>Courses with the most buy clicks</h4>" + blist(buyCourses, {empty: "None yet."}) + "</div></div></div>" +
-      '<div class="card"><h3>Budget planner <span class="muted">' + fmt(budgetViews.length) + " view" + (budgetViews.length === 1 ? "" : "s") + " · " + fmt(budgetVis) + " visitor" + (budgetVis === 1 ? "" : "s") + '</span></h3><div class="cols"><div><h4>Courses added to budgets</h4>' + blist(adds, {empty: "No courses added yet."}) + "</div><div><h4>Cheaper-materials links used</h4>" + blist(resources, {info: true, empty: "No resource clicks yet. This is new tracking."}) + "</div></div></div>" +
-      '<div class="card"><h3>Where visitors come from</h3><p class="help">The site or app that sent each visitor.</p>' + blist(refs, {info: true}) + "</div>" +
-      '<div class="card"><h3>Devices</h3><div class="cols"><div><h4>Screen</h4>' + blist(devs) + "</div><div><h4>Browser</h4>" + blist(brs, {info: true}) + "<h4 style=\"margin-top:14px\">System</h4>" + blist(oss, {info: true}) + "</div></div></div>" +
-      '<div class="card"><h3>Locations</h3>' + blist(locs, {info: true}) + "</div>" +
-      '<div class="card"><h3>Time of day <span class="muted">page views, Austin time' + (S.views ? " · busiest around " + hourName(peak) : "") + '</span></h3><div class="hours">' + hours.map((n, h) => '<i style="height:' + (n / hmax * 100).toFixed(1) + '%" title="' + hourName(h) + ": " + fmt(n) + ' page views"></i>').join("") + '</div><div class="hlab"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span></div></div>' +
-      '<div class="card span"><h3>Latest visits <span class="muted">most recent page views, all time</span></h3>' + (recent.length ? '<ul class="recent">' + recent.map(r => '<li><span class="when">' + esc(ago(new Date(r.t * 60000).toISOString())) + '</span><span class="pg">' + esc(titleOf(r.p)) + '</span><span class="ctx">' + esc(DEV[r.dev]) + " · " + esc(locName(r.loc)) + "</span></li>").join("") + "</ul>" : '<div class="empty">No visits yet.</div>') + "</div>" +
+      '<div class="card"><h3>Clicks out</h3><div class="cols"><div><h4>Where they went</h4>' + blist(outs, {info: true, empty: "No clicks out in this period."}) + "</div><div><h4>Courses with the most buy clicks</h4>" + blist(buyCourses, {empty: "None in this period."}) + "</div></div></div>" +
+      '<div class="card"><h3>Budget planner <span class="muted">' + fmt(budgetVisits) + " page visit" + (budgetVisits === 1 ? "" : "s") + '</span></h3><div class="cols"><div><h4>Courses added to budgets</h4>' + blist(adds, {empty: "No courses added in this period."}) + "</div><div><h4>Cheaper-materials links used</h4>" + blist(resources, {info: true, empty: "No resource clicks in this period. Tracked since Dec 5, 2026."}) + "</div></div></div>" +
+      '<div class="card"><h3>Where visitors come from <span class="muted">' + esc(rangeTxt.toLowerCase()) + asOf + '</span></h3><p class="help">The site or app that sent each visit.</p>' + blist(refs, {info: true}) + (camps.length ? '<h4 style="margin:14px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)">Campaign links</h4>' + blist(camps, {info: true}) : "") + "</div>" +
+      '<div class="card"><h3>Devices <span class="muted">' + esc(rangeTxt.toLowerCase()) + asOf + '</span></h3><div class="cols"><div><h4>Screen</h4>' + blist(devs) + "</div><div><h4>Browser</h4>" + blist(brs, {info: true}) + "<h4 style=\"margin-top:14px\">System</h4>" + blist(oss, {info: true}) + "</div></div></div>" +
+      '<div class="card"><h3>Locations <span class="muted">' + esc(rangeTxt.toLowerCase()) + asOf + '</span></h3>' + blist(locs, {info: true}) + "</div>" +
+      '<div class="card"><h3>Day of the week <span class="muted">page visits' + (S.visits ? " · busiest on " + WD[wpeak] : "") + '</span></h3><div class="hours wk">' + wdays.map((n, i) => '<i style="height:' + (n / wmax * 100).toFixed(1) + '%" title="' + WD[i] + ": " + fmt(n) + ' page visits"></i>').join("") + '</div><div class="hlab wk">' + WD.map(d => "<span>" + d + "</span>").join("") + "</div></div>" +
+      '<div class="card span"><h3>Time of day <span class="muted">page visits, Austin time' + (hours.some(Boolean) ? " · busiest around " + hourName(peak) : "") + '</span></h3><div class="hours">' + hours.map((n, h) => '<i style="height:' + (n / hmax * 100).toFixed(1) + '%" title="' + hourName(h) + ": " + fmt(n) + ' page visits"></i>').join("") + '</div><div class="hlab"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span></div></div>' +
     "</div>";
-  CSV.daily.rows = [["Date", "Visitors", "Page views"]].concat(window.__pts.map(p => [p.k, p.vis, p.pv]));
+  CSV.daily = {name: "daily-page-visits_" + span + ".csv", rows: [["Date", "Page visits"]].concat(window.__pts.map(p => [p.k, p.n]))};
   wireChart();
 }
 
@@ -420,7 +418,7 @@ async function unlock(password, quiet){
     $("#lock").hidden = true; $("#dash").hidden = false; $("#tools").hidden = false;
     render(); return true;
   } catch (e) {
-    if (!quiet) showMsg(e && e.name === "OperationError" ? "That password didn't unlock the data." : "Couldn't load the data (" + (e && e.message || e) + ").");
+    if (!quiet) showMsg(e && e.name === "OperationError" ? "That password didn't unlock the data." : e && e.oldFormat ? "The data file is from an older version of this page. It will be replaced within the hour." : "Couldn't load the data (" + (e && e.message || e) + ").");
     return false;
   } finally { $("#unlock").disabled = false; }
 }
