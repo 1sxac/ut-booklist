@@ -1,0 +1,82 @@
+# Pulls every GoatCounter pageview and event, locks the data with the analytics password, and
+# saves it to the analytics-data branch, where the private analytics page (admin.html) reads it.
+# Runs every hour (GoatCounter allows one export per hour) and from Actions -> Run workflow.
+#
+# Setup (Settings -> Secrets and variables -> Actions -> Secrets -> New repository secret):
+#   GOATCOUNTER_TOKEN   a GoatCounter API key that is allowed to export (utbooklist.goatcounter.com -> your name -> API)
+#   ANALYTICS_PASSWORD  the password you'll type on admin.html (8+ characters)
+#
+# The analytics-data branch only ever holds one commit (it is replaced each time), so the repo
+# doesn't grow, and the main site isn't rebuilt. The file is encrypted; without the password it's
+# unreadable. The job logs only counts.
+
+name: Update analytics
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: analytics-update
+  cancel-in-progress: false
+
+jobs:
+  pull:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Check setup
+        id: setup
+        env:
+          GOATCOUNTER_TOKEN: ${{ secrets.GOATCOUNTER_TOKEN }}
+          ANALYTICS_PASSWORD: ${{ secrets.ANALYTICS_PASSWORD }}
+        run: |
+          if [ -z "$GOATCOUNTER_TOKEN" ] || [ -z "$ANALYTICS_PASSWORD" ]; then
+            echo "::warning::Add the GOATCOUNTER_TOKEN and ANALYTICS_PASSWORD secrets first. See the notes at the top of this file."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install encryption library
+        if: steps.setup.outputs.ok == 'true'
+        run: python3 -m pip install --quiet --disable-pip-version-check "cryptography>=42"
+
+      - name: Get the current data file
+        if: steps.setup.outputs.ok == 'true'
+        run: |
+          if git fetch --quiet --depth 1 origin analytics-data 2>/dev/null; then
+            git show FETCH_HEAD:analytics.enc.json > "$RUNNER_TEMP/previous.enc.json" || true
+          fi
+
+      - name: Pull from GoatCounter
+        id: pull
+        if: steps.setup.outputs.ok == 'true'
+        env:
+          GOATCOUNTER_CODE: utbooklist
+          GOATCOUNTER_TOKEN: ${{ secrets.GOATCOUNTER_TOKEN }}
+          ANALYTICS_PASSWORD: ${{ secrets.ANALYTICS_PASSWORD }}
+        run: python3 .github/scripts/analytics_pull.py "$RUNNER_TEMP/out" --previous "$RUNNER_TEMP/previous.enc.json"
+
+      - name: Save to the analytics-data branch
+        if: steps.pull.outputs.status == 'changed'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd "$RUNNER_TEMP/out"
+          git init --quiet -b analytics-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add analytics.enc.json
+          git commit --quiet -m "Analytics data (encrypted)"
+          git push --quiet --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" analytics-data
+          echo "Saved new analytics data."

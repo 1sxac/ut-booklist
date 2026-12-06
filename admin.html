@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Site analytics · UT Austin Course Booklist</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23BF5700'/%3E%3Cpath d='M7 8v16M10 8v16M14 8v16M16 8v16M20 8v16M23 8v16M25 8v16' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Private analytics for the UT Austin Course Booklist. The data file is public but AES-encrypted;
+   this page decrypts it in the browser with the owner's password. No tracking script runs here. */
+:root{
+  --bg:#F4F4F1; --surface:#FFFFFF; --sunken:#ECEBE7; --ink:#1C1A18; --ink-2:#47423D; --muted:#746D66; --line:#E0DDD8;
+  --accent:#BF5700; --accent-ink:#9E4700; --accent-soft:#FBEADB; --on-accent:#FFFFFF;
+  --good:#1D7349; --good-soft:#E2F2E8; --warn:#8A5800; --warn-soft:#FAEFD6; --info:#2B5B87; --info-soft:#E3EDF6;
+  --shadow:0 1px 2px rgba(28,26,24,.06),0 4px 16px rgba(28,26,24,.05);
+  --display:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121110; --surface:#1B1917; --sunken:#24211F; --ink:#F1EEEA; --ink-2:#D2CCC6; --muted:#A0978F; --line:#36312D;
+  --accent:#F0883A; --accent-ink:#F7A464; --accent-soft:#3A2416; --on-accent:#1A0F07;
+  --good:#63C892; --good-soft:#15301F; --warn:#E6B45A; --warn-soft:#33280F; --info:#86B8EA; --info-soft:#172636;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.25); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121110; --surface:#1B1917; --sunken:#24211F; --ink:#F1EEEA; --ink-2:#D2CCC6; --muted:#A0978F; --line:#36312D;
+  --accent:#F0883A; --accent-ink:#F7A464; --accent-soft:#3A2416; --on-accent:#1A0F07;
+  --good:#63C892; --good-soft:#15301F; --warn:#E6B45A; --warn-soft:#33280F; --info:#86B8EA; --info-soft:#172636;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.25); color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+a{color:var(--accent-ink);text-underline-offset:2px}
+a:hover{color:var(--accent)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.1}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:14px 20px;min-height:62px;flex-wrap:wrap;padding-block:8px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);min-width:0}
+.barcode{width:34px;height:28px;flex:none;border-radius:4px;background:repeating-linear-gradient(90deg,var(--accent) 0 2px,transparent 2px 4px,var(--accent) 4px 5px,transparent 5px 8px,var(--accent) 8px 11px,transparent 11px 13px)}
+.brand b{font-family:var(--display);font-weight:800;font-size:19px;letter-spacing:-.01em;display:block;line-height:1.05}
+.brand small{display:block;font-size:12px;color:var(--muted)}
+.tools{display:flex;align-items:center;gap:10px;margin-left:auto;flex-wrap:wrap}
+.seg{display:flex;background:var(--sunken);border-radius:10px;padding:4px;gap:3px}
+.seg button{border:0;background:transparent;border-radius:7px;padding:7px 12px;font-weight:600;font-size:13.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.btn{font-weight:600;font-size:14px;border-radius:10px;padding:9px 15px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent)}
+.btn:hover{background:var(--accent-ink);border-color:var(--accent-ink)}
+.btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent-ink)}
+.btn.sm{font-size:12.5px;padding:5px 10px;border-radius:8px}
+.btn[disabled]{opacity:.6;cursor:progress}
+main{padding-block:28px 56px}
+.lock{max-width:460px;margin:6vh auto 0;display:grid;gap:14px}
+.lock h1{font-size:clamp(28px,4vw,38px);font-weight:800;letter-spacing:-.02em}
+.lock p{margin:0;color:var(--ink-2)}
+.lock form{display:grid;gap:12px}
+.lock input[type=password]{width:100%;font-size:17px;padding:13px 15px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);box-shadow:var(--shadow)}
+.lock input[type=password]:focus{outline:none;border-color:var(--accent)}
+.check{display:flex;gap:9px;align-items:flex-start;font-size:14px;color:var(--ink-2);cursor:pointer}
+.check input{margin-top:4px;accent-color:var(--accent)}
+.msg{font-size:14px;padding:10px 12px;border-radius:10px}
+.msg.err{background:var(--warn-soft);color:var(--warn)}
+.msg.note{background:var(--info-soft);color:var(--ink-2)}
+.status{font-size:13px;color:var(--muted)}
+.head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px 20px;margin-bottom:18px}
+.head h1{font-size:clamp(26px,3.6vw,36px);font-weight:800;letter-spacing:-.02em}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:18px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 15px}
+.tile .v{font-family:var(--mono);font-size:26px;font-weight:600;letter-spacing:-.01em;line-height:1.2}
+.tile .k{font-size:13px;color:var(--ink-2);margin-top:2px}
+.tile .d{font-size:12.5px;color:var(--muted);margin-top:4px;font-family:var(--mono)}
+.tile .d .up{color:var(--good)} .tile .d .down{color:var(--warn)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-width:0}
+.card h3{font-size:18px;font-weight:800;letter-spacing:-.01em;margin-bottom:12px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.card h3 .muted{font-family:var(--body);font-size:13px;font-weight:500}
+.card h3 .btn{margin-left:auto;font-family:var(--body)}
+.card .help{font-size:13px;color:var(--muted);margin:-6px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
+.grid .span{grid-column:1 / -1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink-2);margin-bottom:4px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:16px;height:3px;border-radius:2px;display:inline-block}
+.chart{width:100%;height:auto;display:block;touch-action:pan-y}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart .base{stroke:var(--muted);stroke-width:1}
+.chart .ax{fill:var(--muted);font-size:11px;font-family:var(--mono)}
+.chart .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .s1{stroke:var(--accent)} .chart .s2{stroke:var(--info)}
+.chart .area{fill:var(--accent);opacity:.08}
+.chart .xh{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.chart .dot1{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.chart .dot2{fill:var(--info);stroke:var(--surface);stroke-width:2}
+.chart .dl{font-size:11.5px;font-family:var(--body);font-weight:600}
+.blist{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.blist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;font-size:14px}
+.blist .lab{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blist .lab small{color:var(--muted);margin-left:6px}
+.blist .val{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:13.5px}
+.blist .val small{color:var(--muted);margin-left:6px}
+.blist .meter{grid-column:1 / -1;height:6px;border-radius:3px;background:var(--sunken);overflow:hidden}
+.blist .meter i{display:block;height:100%;border-radius:3px;background:var(--accent);min-width:2px}
+.blist.info .meter i{background:var(--info)}
+.tablewrap{overflow-x:auto;margin:0 -4px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.r,th.r{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+td .code{font-family:var(--mono);font-weight:600;white-space:nowrap}
+td .t{color:var(--ink-2);text-transform:capitalize}
+td .mini{height:6px;border-radius:3px;background:var(--sunken);overflow:hidden;min-width:60px}
+td .mini i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.more{margin-top:10px}
+.empty{padding:14px;border-radius:12px;background:var(--sunken);color:var(--ink-2);font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.cols h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:110px;margin-top:6px}
+.hours i{display:block;background:var(--accent);border-radius:2px 2px 0 0;min-height:2px}
+.hlab{display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:4px}
+.recent{display:grid;gap:8px;margin:0;padding:0;list-style:none;font-size:14px}
+.recent li{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:10px;align-items:baseline}
+.recent .when{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.recent .pg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent .ctx{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12.5px;padding:7px 10px;border-radius:8px;max-width:300px;box-shadow:var(--shadow)}
+footer{border-top:1px solid var(--line);padding-block:22px 40px;color:var(--muted);font-size:13px}
+footer p{margin:0 0 8px;max-width:90ch}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.tools{margin-left:0;width:100%}.seg{width:100%}.seg button{flex:1;padding:7px 6px}.tile .v{font-size:22px}.recent li{grid-template-columns:70px minmax(0,1fr)}.recent .ctx{grid-column:2}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><span class="barcode" aria-hidden="true"></span><span><b>UT Austin Course Booklist</b><small>Site analytics · private</small></span></a>
+  <div class="tools" id="tools" hidden>
+    <div class="seg" role="group" aria-label="Date range">
+      <button type="button" data-range="7">7 days</button><button type="button" data-range="30">30 days</button><button type="button" data-range="90">90 days</button><button type="button" data-range="all">All time</button>
+    </div>
+    <button type="button" class="btn ghost sm" id="refresh">Refresh</button>
+    <button type="button" class="btn ghost sm" id="lockbtn">Lock</button>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <section class="lock" id="lock">
+    <div class="eyebrow">Private</div>
+    <h1>Site analytics</h1>
+    <p>Visits, the most-viewed courses, searches and clicks on the Course Booklist, from GoatCounter. Enter your analytics password to unlock them.</p>
+    <form id="lockform" autocomplete="on">
+      <input type="text" name="username" value="analytics" autocomplete="username" hidden>
+      <input type="password" id="pw" autocomplete="current-password" placeholder="Analytics password" aria-label="Analytics password" required>
+      <label class="check"><input type="checkbox" id="skipme" checked><span>Don't count my own visits from this browser</span></label>
+      <button class="btn" type="submit" id="unlock">Unlock</button>
+    </form>
+    <div id="lockmsg" hidden></div>
+    <div class="status" id="lockstatus">Checking for data…</div>
+  </section>
+  <section id="dash" hidden></section>
+</main>
+
+<footer class="wrap">
+  <p><b>About these numbers.</b> Data comes from GoatCounter and refreshes every hour. A visitor is one GoatCounter session, which is close to, but not exactly, one person. Bot traffic is left out. Times are Austin time.</p>
+  <p id="skipnote"></p>
+  <p>The data file is public on GitHub but encrypted with your password; without it, it can't be read. This page doesn't count visits itself.</p>
+</footer>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+"use strict";
+const DATA_URL = "https://raw.githubusercontent.com/1sxac/ut-booklist/analytics-data/analytics.enc.json";
+const SITE = "./";                       // where course links point
+const TZ = "America/Chicago";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmt = n => Number(n).toLocaleString("en-US");
+const store = {get: (k, s) => { try { return (s ? sessionStorage : localStorage).getItem(k); } catch (e) { return null; } },
+               set: (k, v, s) => { try { (s ? sessionStorage : localStorage).setItem(k, v); } catch (e) {} },
+               del: (k, s) => { try { (s ? sessionStorage : localStorage).removeItem(k); } catch (e) {} }};
+let ENV = null, DATA = null, PW = null, RANGE = store.get("an-range") || "30";
+
+/* ---------------- loading and decrypting ---------------- */
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function fetchEnv(){
+  const r = await fetch(DATA_URL + "?t=" + Date.now(), {cache: "no-store"});
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+async function decryptEnv(env, password){
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name: "PBKDF2", hash: "SHA-256", salt: b64(env.salt), iterations: env.iter}, base, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+  let bytes = new Uint8Array(await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(env.iv)}, key, b64(env.ct)));
+  if (env.gzip) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
+
+/* ---------------- shaping the rows ---------------- */
+const DEV = ["Unknown", "Phone", "Tablet", "Desktop"];
+function prep(d){
+  const dayFmt = new Intl.DateTimeFormat("en-CA", {timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short"});
+  const hc = new Map();
+  const info = tm => { const h = Math.floor(tm / 60); let v = hc.get(h); if (!v){ const p = {}; for (const x of dayFmt.formatToParts(new Date(h * 3600000))) p[x.type] = x.value; v = {day: p.year + "-" + p.month + "-" + p.day, hour: +p.hour % 24, wd: p.weekday}; hc.set(h, v); } return v; };
+  const D = d.dict;
+  d.R = d.rows.map(r => { const i = info(r[0]); let p = D.path[r[1]]; if (r[2] && p.startsWith("/")) p = p.slice(1);
+    return {t: r[0], day: i.day, hour: i.hour, wd: i.wd, p, ev: r[2], s: r[3], ref: D.ref[r[4]], br: D.browser[r[5]], os: D.system[r[6]], dev: r[7], loc: D.loc[r[8]]}; });
+  return d;
+}
+const dayAdd = (k, n) => { const x = new Date(k + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const todayKey = () => new Intl.DateTimeFormat("en-CA", {timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit"}).format(new Date());
+function window_(range){
+  const lastDay = DATA.R.length ? DATA.R[DATA.R.length - 1].day : "";
+  const end = lastDay > todayKey() ? lastDay : todayKey();
+  if (range === "all"){ const start = DATA.R.length ? DATA.R[0].day : end; return {start, end, prev: null}; }
+  const n = +range, start = dayAdd(end, -(n - 1));
+  return {start, end, prev: {start: dayAdd(start, -n), end: dayAdd(start, -1)}};
+}
+const inWin = (rows, w) => rows.filter(r => r.day >= w.start && r.day <= w.end);
+
+function stats(rows){
+  const pv = rows.filter(r => !r.ev), evs = rows.filter(r => r.ev);
+  const sess = new Set(pv.filter(r => r.s >= 0).map(r => r.s));
+  const ev = new Map();      // kind -> Map(label -> {n, s:Set})
+  for (const r of evs){
+    const i = r.p.indexOf("/"), kind = i < 0 ? r.p : r.p.slice(0, i), label = i < 0 ? "" : r.p.slice(i + 1);
+    if (!ev.has(kind)) ev.set(kind, new Map());
+    const m = ev.get(kind); if (!m.has(label)) m.set(label, {n: 0, s: new Set()});
+    const x = m.get(label); x.n++; if (r.s >= 0) x.s.add(r.s);
+  }
+  const evN = k => ev.has(k) ? [...ev.get(k).values()].reduce((a, x) => a + x.n, 0) : 0;
+  const evSess = k => { const s = new Set(); if (ev.has(k)) for (const x of ev.get(k).values()) for (const y of x.s) s.add(y); return s.size; };
+  return {pv, evs, visitors: sess.size, views: pv.length, ev, evN, evSess,
+          courseViews: pv.filter(r => r.p.startsWith("/course/")).length,
+          planners: evSess("budget-add"), buyClicks: evN("co-op-link") + evN("vitalsource-link") + evN("coursepack-link")};
+}
+function tally(rows, keyFn){
+  const m = new Map();
+  for (const r of rows){ const k = keyFn(r); if (k == null) continue; if (!m.has(k)) m.set(k, {n: 0, s: new Set()}); const x = m.get(k); x.n++; if (r.s >= 0) x.s.add(r.s); }
+  return [...m.entries()].map(([k, x]) => ({k, n: x.n, v: x.s.size})).sort((a, b) => b.n - a.n || String(a.k).localeCompare(String(b.k)));
+}
+function firstOfSession(rows){ const m = new Map(); for (const r of rows) if (r.s >= 0 && !m.has(r.s)) m.set(r.s, r); return [...m.values()]; }
+const titleOf = p => (DATA.titles && DATA.titles[p]) || p;
+const courseTitle = code => { const t = titleOf("/course/" + code); const i = t.indexOf(" · "); return i < 0 ? "" : t.slice(i + 3); };
+const deptOf = code => code.split(" ").slice(0, -1).join(" ") || code;
+const deptName = d => { const t = DATA.titles && DATA.titles["/major/" + d]; if (!t) return ""; const m = t.match(/ · (.+?)( dashboard)?$/); return m ? m[1] : ""; };
+const US = {AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"Washington, D.C.",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming",PR:"Puerto Rico"};
+let regionNames = null; try { regionNames = new Intl.DisplayNames(["en"], {type: "region"}); } catch (e) {}
+const locName = l => { if (!l) return "Unknown"; const [c, s] = l.split("-"); if (c === "US" && s) return (US[s] || s) + ", US"; let n = c; try { n = regionNames ? regionNames.of(c) : c; } catch (e) {} return s ? n + " (" + s + ")" : n; };
+const PAGE_NAMES = [["/", "Home (Find a course)"], ["/majors", "Majors list"], ["/budget", "Your budget"], ["/cheaper-materials", "Cheaper materials"]];
+
+/* ---------------- drawing ---------------- */
+function blist(items, opts = {}){
+  if (!items.length) return '<div class="empty">' + (opts.empty || "Nothing yet in this period.") + "</div>";
+  const max = Math.max(...items.map(x => x.n), 1);
+  return '<ul class="blist' + (opts.info ? " info" : "") + '">' + items.map(x => '<li title="' + esc(x.tip || "") + '"><span class="lab">' + (x.html || esc(x.label)) + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + '</span><span class="val">' + fmt(x.n) + (x.v != null ? "<small>" + fmt(x.v) + " visitor" + (x.v === 1 ? "" : "s") + "</small>" : "") + '</span><span class="meter"><i style="width:' + (x.n / max * 100).toFixed(1) + '%"></i></span></li>').join("") + "</ul>";
+}
+function delta(cur, prev){
+  if (prev == null) return "";
+  if (!prev) return cur ? '<span class="up">new</span> vs. previous period' : "no change vs. previous period";
+  const p = Math.round((cur - prev) / prev * 100);
+  return p === 0 ? "same as previous period" : '<span class="' + (p > 0 ? "up" : "down") + '">' + (p > 0 ? "▲ " : "▼ ") + Math.abs(p) + "%</span> vs. previous period";
+}
+function trafficChart(w, rows){
+  const days = []; for (let k = w.start; k <= w.end; k = dayAdd(k, 1)) days.push(k);
+  const by = new Map(days.map(k => [k, {v: new Set(), n: 0}]));
+  for (const r of rows) if (!r.ev && by.has(r.day)){ const x = by.get(r.day); x.n++; if (r.s >= 0) x.v.add(r.s); }
+  const pts = days.map(k => ({k, vis: by.get(k).v.size, pv: by.get(k).n}));
+  const W = 760, H = 250, L = 44, R = 70, T = 16, B = 30;
+  const ymax = Math.max(4, ...pts.map(p => p.pv)) * 1.1;
+  const x = i => L + (pts.length < 2 ? (W - L - R) / 2 : i / (pts.length - 1) * (W - L - R));
+  const y = v => T + (1 - v / ymax) * (H - T - B);
+  const line = key => pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p[key]).toFixed(1)).join(" ");
+  const area = "M" + x(0).toFixed(1) + " " + y(0).toFixed(1) + " " + pts.map((p, i) => "L" + x(i).toFixed(1) + " " + y(p.vis).toFixed(1)).join(" ") + " L" + x(pts.length - 1).toFixed(1) + " " + y(0).toFixed(1) + "Z";
+  const ticks = [0, ymax / 1.1 / 2, ymax / 1.1].map(v => Math.round(v));
+  const grid = [...new Set(ticks)].map(v => '<line class="gl" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/><text class="ax" x="' + (L - 8) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + fmt(v) + "</text>").join("");
+  const step = Math.max(1, Math.ceil(pts.length / 7));
+  const xl = pts.map((p, i) => (i % step === 0 || i === pts.length - 1) && !(i !== pts.length - 1 && pts.length - 1 - i < step / 2) ? '<text class="ax" x="' + x(i).toFixed(1) + '" y="' + (H - B + 17) + '" text-anchor="middle">' + new Date(p.k + "T12:00:00Z").toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"}) + "</text>" : "").join("");
+  const last = pts[pts.length - 1];
+  const labels = '<text class="dl" x="' + (x(pts.length - 1) + 8) + '" y="' + (y(last.pv) + 4).toFixed(1) + '" fill="var(--info)">Views</text><text class="dl" x="' + (x(pts.length - 1) + 8) + '" y="' + (Math.max(y(last.vis) + 4, y(last.pv) + 18)).toFixed(1) + '" fill="var(--accent-ink)">Visitors</text>';
+  window.__pts = pts;
+  return '<div class="legend"><span><i style="background:var(--accent)"></i>Visitors</span><span><i style="background:var(--info)"></i>Page views</span></div>' +
+    '<svg class="chart" id="traffic" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Visitors and page views per day. ' + fmt(pts.reduce((a, p) => a + p.pv, 0)) + ' page views in this period.">' + grid +
+    '<line class="base" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '"/>' + xl +
+    '<path class="area" d="' + area + '"/><path class="ln s2" d="' + line("pv") + '"/><path class="ln s1" d="' + line("vis") + '"/>' + labels +
+    '<line class="xh" id="xh" y1="' + T + '" y2="' + (H - B) + '" visibility="hidden"/><circle class="dot2" id="d2" r="4.5" visibility="hidden"/><circle class="dot1" id="d1" r="4.5" visibility="hidden"/>' +
+    '<rect id="hit" x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="transparent"/></svg>';
+}
+function wireChart(){
+  const svg = $("#traffic"); if (!svg) return;
+  const pts = window.__pts, tip = $("#tip");
+  const W = 760, L = 44, R = 70;
+  const hide = () => { tip.hidden = true; ["#xh", "#d1", "#d2"].forEach(s => svg.querySelector(s).setAttribute("visibility", "hidden")); };
+  svg.addEventListener("pointermove", e => {
+    const box = svg.getBoundingClientRect(), vx = (e.clientX - box.left) / box.width * W;
+    const i = pts.length < 2 ? 0 : Math.max(0, Math.min(pts.length - 1, Math.round((vx - L) / (W - L - R) * (pts.length - 1))));
+    const p = pts[i], d1 = svg.querySelector("#d1"), d2 = svg.querySelector("#d2"), xh = svg.querySelector("#xh");
+    const path1 = svg.querySelector(".s1"), seg = path1.getAttribute("d").split(/[ML]/).filter(Boolean)[i].trim().split(" ");
+    const seg2 = svg.querySelector(".s2").getAttribute("d").split(/[ML]/).filter(Boolean)[i].trim().split(" ");
+    xh.setAttribute("x1", seg[0]); xh.setAttribute("x2", seg[0]); xh.setAttribute("visibility", "visible");
+    d1.setAttribute("cx", seg[0]); d1.setAttribute("cy", seg[1]); d1.setAttribute("visibility", "visible");
+    d2.setAttribute("cx", seg2[0]); d2.setAttribute("cy", seg2[1]); d2.setAttribute("visibility", "visible");
+    tip.innerHTML = "<b>" + new Date(p.k + "T12:00:00Z").toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric", timeZone: "UTC"}) + "</b><br>" + fmt(p.vis) + " visitor" + (p.vis === 1 ? "" : "s") + " · " + fmt(p.pv) + " page view" + (p.pv === 1 ? "" : "s");
+    tip.hidden = false;
+    const tx = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = tx + "px"; tip.style.top = (e.clientY - tip.offsetHeight - 12) + "px";
+  });
+  svg.addEventListener("pointerleave", hide);
+}
+const csvCell = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+let CSV = {};
+function download(id){
+  const c = CSV[id]; if (!c) return;
+  const blob = new Blob([c.rows.map(r => r.map(csvCell).join(",")).join("\n")], {type: "text/csv"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = c.name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+let showAllCourses = false;
+
+function render(){
+  const w = window_(RANGE), rows = inWin(DATA.R, w), S = stats(rows);
+  const P = w.prev ? stats(inWin(DATA.R, w.prev)) : null;
+  document.querySelectorAll("[data-range]").forEach(b => b.setAttribute("aria-pressed", b.dataset.range === RANGE));
+  const rangeTxt = RANGE === "all" ? "All time" : "Last " + RANGE + " days";
+  const fmtDay = k => new Date(k + "T12:00:00Z").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"});
+  const tile = (v, k, cur, prev) => '<div class="tile"><div class="v">' + v + '</div><div class="k">' + k + '</div><div class="d">' + (P ? delta(cur, prev) : "&nbsp;") + "</div></div>";
+
+  // courses
+  const courses = tally(S.pv.filter(r => r.p.startsWith("/course/")), r => r.p.slice(8));
+  const cmax = Math.max(1, ...courses.map(c => c.n));
+  const buyBy = new Map(); for (const k of ["co-op-link", "vitalsource-link", "coursepack-link"]) if (S.ev.has(k)) for (const [lab, x] of S.ev.get(k)) buyBy.set(lab, (buyBy.get(lab) || 0) + x.n);
+  const addBy = S.ev.get("budget-add") || new Map();
+  CSV.courses = {name: "most-viewed-courses_" + w.start + "_to_" + w.end + ".csv", rows: [["Course", "Title", "Department", "Page views", "Visitors", "Clicks to buy", "Added to a budget"]].concat(courses.map(c => [c.k, courseTitle(c.k), deptOf(c.k), c.n, c.v, buyBy.get(c.k) || 0, addBy.has(c.k) ? addBy.get(c.k).n : 0]))};
+  const shown = showAllCourses ? courses : courses.slice(0, 15);
+  const courseTable = courses.length ? '<div class="tablewrap"><table><thead><tr><th>#</th><th>Course</th><th class="r">Views</th><th class="r">Visitors</th><th class="r">Buy clicks</th><th class="r">Budgets</th><th style="width:22%"></th></tr></thead><tbody>' +
+    shown.map((c, i) => '<tr><td class="mono muted">' + (i + 1) + '</td><td><a class="code" href="' + SITE + "#course-" + encodeURIComponent(c.k.replace(/ /g, "_")) + '" target="_blank" rel="noopener">' + esc(c.k) + '</a> <span class="t">' + esc(courseTitle(c.k).toLowerCase()) + '</span></td><td class="r">' + fmt(c.n) + '</td><td class="r">' + fmt(c.v) + '</td><td class="r">' + fmt(buyBy.get(c.k) || 0) + '</td><td class="r">' + fmt(addBy.has(c.k) ? addBy.get(c.k).n : 0) + '</td><td><div class="mini"><i style="width:' + (c.n / cmax * 100).toFixed(1) + '%"></i></div></td></tr>').join("") +
+    "</tbody></table></div>" + (courses.length > 15 ? '<button type="button" class="btn ghost sm more" id="morecourses">' + (showAllCourses ? "Show top 15" : "Show all " + fmt(courses.length) + " courses") + "</button>" : "") : '<div class="empty">No course pages viewed in this period.</div>';
+
+  // departments, pages
+  const depts = tally(S.pv.filter(r => r.p.startsWith("/course/") || r.p.startsWith("/major/")), r => deptOf(r.p.startsWith("/major/") ? r.p.slice(7) + " x" : r.p.slice(8))).slice(0, 10);
+  const pages = PAGE_NAMES.map(([p, label]) => { const x = tally(S.pv.filter(r => r.p === p), () => p)[0]; return {label, n: x ? x.n : 0, v: x ? x.v : 0}; })
+    .concat([{label: "Course pages", n: S.courseViews, v: new Set(S.pv.filter(r => r.p.startsWith("/course/")).map(r => r.s)).size},
+             {label: "Department dashboards", n: S.pv.filter(r => r.p.startsWith("/major/")).length, v: new Set(S.pv.filter(r => r.p.startsWith("/major/")).map(r => r.s)).size}])
+    .sort((a, b) => b.n - a.n);
+  const evList = (k, n, map) => { const m = S.ev.get(k); if (!m) return []; return [...m.entries()].map(([lab, x]) => ({label: map ? map(lab) : lab, n: x.n, v: x.s.size})).sort((a, b) => b.n - a.n).slice(0, n || 12); };
+  const searches = evList("search", 12), misses = evList("search-no-results", 12);
+  CSV.searches = {name: "searches_" + w.start + "_to_" + w.end + ".csv", rows: [["Type", "Search", "Times", "Visitors"]].concat(evList("search", 1e6).map(x => ["found a course", x.label, x.n, x.v]), evList("search-no-results", 1e6).map(x => ["no results", x.label, x.n, x.v]))};
+  const OUT = [["co-op-link", "University Co-op"], ["vitalsource-link", "VitalSource"], ["coursepack-link", "Coursepack shops"], ["syllabus-link", "Syllabi"], ["resource-link", "Cheaper-materials resources"], ["other-link", "Other sites"]];
+  const outs = OUT.map(([k, label]) => ({label, n: S.evN(k), v: S.evSess(k)})).filter(x => x.n);
+  const buyCourses = [...buyBy.entries()].map(([k, n]) => ({label: k, n})).sort((a, b) => b.n - a.n).slice(0, 8);
+  const adds = evList("budget-add", 8), resources = evList("resource-link", 8);
+  const budgetViews = S.pv.filter(r => r.p === "/budget"), budgetVis = new Set(budgetViews.map(r => r.s)).size;
+
+  // visitors: sources, devices, places, time
+  const firsts = firstOfSession(rows);
+  const refs = tally(firsts, r => r.ref || "Direct or unknown").slice(0, 8).map(x => ({label: x.k, n: x.n}));
+  const devs = tally(firsts, r => DEV[r.dev] || "Unknown").map(x => ({label: x.k, n: x.n}));
+  const brs = tally(firsts, r => r.br || "Unknown").slice(0, 6).map(x => ({label: x.k, n: x.n}));
+  const oss = tally(firsts, r => r.os || "Unknown").slice(0, 6).map(x => ({label: x.k, n: x.n}));
+  const locs = tally(firsts, r => locName(r.loc)).slice(0, 10).map(x => ({label: x.k, n: x.n}));
+  const hours = Array(24).fill(0); for (const r of S.pv) hours[r.hour]++;
+  const hmax = Math.max(1, ...hours);
+  const peak = hours.indexOf(Math.max(...hours));
+  const hourName = h => new Date(2020, 0, 1, h).toLocaleTimeString("en-US", {hour: "numeric"});
+  const recent = DATA.R.filter(r => !r.ev).slice(-12).reverse();
+  CSV.daily = {name: "daily-traffic_" + w.start + "_to_" + w.end + ".csv", rows: null};
+
+  $("#dash").innerHTML =
+    '<div class="head"><div><div class="eyebrow">' + esc(rangeTxt) + " · " + fmtDay(w.start) + " – " + fmtDay(w.end) + '</div><h1>How students use the Course Booklist</h1></div>' +
+    '<div class="status">Updated ' + esc(ago(DATA.generated)) + " · refreshes hourly</div></div>" +
+    '<div class="tiles">' +
+      tile(fmt(S.visitors), "Visitors", S.visitors, P && P.visitors) +
+      tile(fmt(S.views), "Page views", S.views, P && P.views) +
+      tile(S.visitors ? (S.views / S.visitors).toFixed(1) : "–", "Pages per visitor", S.visitors ? S.views / S.visitors : 0, P && (P.visitors ? P.views / P.visitors : 0)) +
+      tile(fmt(S.courseViews), "Course pages viewed", S.courseViews, P && P.courseViews) +
+      tile(fmt(S.buyClicks), "Clicks to buy books", S.buyClicks, P && P.buyClicks) +
+      tile(fmt(S.planners), "Visitors who started a budget", S.planners, P && P.planners) +
+    "</div>" +
+    '<div class="card"><h3>Visitors and page views <span class="muted">per day</span><button type="button" class="btn ghost sm" data-csv="daily">Download CSV</button></h3>' + trafficChart(w, rows) + "</div>" +
+    '<div class="grid">' +
+      '<div class="card span"><h3>Most-viewed courses <span class="muted">' + fmt(courses.length) + " course" + (courses.length === 1 ? "" : "s") + ' viewed</span><button type="button" class="btn ghost sm" data-csv="courses">Download CSV</button></h3>' +
+        '<p class="help">Buy clicks are clicks through to the Co-op, VitalSource or a coursepack shop from that course. Budgets counts how often it was added to a budget plan.</p>' + courseTable + "</div>" +
+      '<div class="card"><h3>Departments <span class="muted">course and dashboard views</span></h3>' + blist(depts.map(d => ({label: d.k, sub: deptName(d.k), n: d.n, v: d.v}))) + "</div>" +
+      '<div class="card"><h3>Pages</h3>' + blist(pages.filter(p => p.n), {info: true}) + "</div>" +
+      '<div class="card"><h3>What students search for <button type="button" class="btn ghost sm" data-csv="searches">Download CSV</button></h3><p class="help">What people typed before picking a course.</p>' + blist(searches, {empty: "No searches recorded yet. This is new tracking, so it starts now."}) + "</div>" +
+      '<div class="card"><h3>Searches with no results</h3><p class="help">Courses or terms the site couldn\'t find: gaps worth filling.</p>' + blist(misses, {empty: "No dead-end searches in this period."}) + "</div>" +
+      '<div class="card"><h3>Clicks out</h3><div class="cols"><div><h4>Where they went</h4>' + blist(outs, {info: true, empty: "No clicks out yet."}) + "</div><div><h4>Courses with the most buy clicks</h4>" + blist(buyCourses, {empty: "None yet."}) + "</div></div></div>" +
+      '<div class="card"><h3>Budget planner <span class="muted">' + fmt(budgetViews.length) + " view" + (budgetViews.length === 1 ? "" : "s") + " · " + fmt(budgetVis) + " visitor" + (budgetVis === 1 ? "" : "s") + '</span></h3><div class="cols"><div><h4>Courses added to budgets</h4>' + blist(adds, {empty: "No courses added yet."}) + "</div><div><h4>Cheaper-materials links used</h4>" + blist(resources, {info: true, empty: "No resource clicks yet. This is new tracking."}) + "</div></div></div>" +
+      '<div class="card"><h3>Where visitors come from</h3><p class="help">The site or app that sent each visitor.</p>' + blist(refs, {info: true}) + "</div>" +
+      '<div class="card"><h3>Devices</h3><div class="cols"><div><h4>Screen</h4>' + blist(devs) + "</div><div><h4>Browser</h4>" + blist(brs, {info: true}) + "<h4 style=\"margin-top:14px\">System</h4>" + blist(oss, {info: true}) + "</div></div></div>" +
+      '<div class="card"><h3>Locations</h3>' + blist(locs, {info: true}) + "</div>" +
+      '<div class="card"><h3>Time of day <span class="muted">page views, Austin time' + (S.views ? " · busiest around " + hourName(peak) : "") + '</span></h3><div class="hours">' + hours.map((n, h) => '<i style="height:' + (n / hmax * 100).toFixed(1) + '%" title="' + hourName(h) + ": " + fmt(n) + ' page views"></i>').join("") + '</div><div class="hlab"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span></div></div>' +
+      '<div class="card span"><h3>Latest visits <span class="muted">most recent page views, all time</span></h3>' + (recent.length ? '<ul class="recent">' + recent.map(r => '<li><span class="when">' + esc(ago(new Date(r.t * 60000).toISOString())) + '</span><span class="pg">' + esc(titleOf(r.p)) + '</span><span class="ctx">' + esc(DEV[r.dev]) + " · " + esc(locName(r.loc)) + "</span></li>").join("") + "</ul>" : '<div class="empty">No visits yet.</div>') + "</div>" +
+    "</div>";
+  CSV.daily.rows = [["Date", "Visitors", "Page views"]].concat(window.__pts.map(p => [p.k, p.vis, p.pv]));
+  wireChart();
+}
+
+/* ---------------- unlock flow ---------------- */
+function skipNote(){
+  const on = store.get("skipgc") === "t";
+  $("#skipnote").innerHTML = "<b>Your own visits</b> from this browser are " + (on ? "not counted" : "counted") + '. <a href="#" id="toggleskip">' + (on ? "Count them again" : "Stop counting them") + "</a>";
+}
+function showMsg(text, kind){ const m = $("#lockmsg"); m.className = "msg " + (kind || "err"); m.textContent = text; m.hidden = !text; }
+async function unlock(password, quiet){
+  $("#unlock").disabled = true;
+  try {
+    if (!ENV) ENV = await fetchEnv();
+    if (!ENV){ showMsg("There's no analytics data yet. Add the GOATCOUNTER_TOKEN and ANALYTICS_PASSWORD secrets in GitHub, then run the \"Update analytics\" workflow.", "note"); return false; }
+    DATA = prep(await decryptEnv(ENV, password));
+    PW = password; store.set("an-pw", password, true);
+    $("#lock").hidden = true; $("#dash").hidden = false; $("#tools").hidden = false;
+    render(); return true;
+  } catch (e) {
+    if (!quiet) showMsg(e && e.name === "OperationError" ? "That password didn't unlock the data." : "Couldn't load the data (" + (e && e.message || e) + ").");
+    return false;
+  } finally { $("#unlock").disabled = false; }
+}
+$("#lockform").addEventListener("submit", async e => {
+  e.preventDefault();
+  if ($("#skipme").checked) store.set("skipgc", "t"); else store.del("skipgc");
+  skipNote();
+  await unlock($("#pw").value);
+});
+document.addEventListener("click", async e => {
+  const r = e.target.closest("[data-range]"); if (r){ RANGE = r.dataset.range; store.set("an-range", RANGE); render(); return; }
+  const c = e.target.closest("[data-csv]"); if (c){ download(c.dataset.csv); return; }
+  if (e.target.closest("#morecourses")){ showAllCourses = !showAllCourses; render(); return; }
+  if (e.target.closest("#toggleskip")){ e.preventDefault(); if (store.get("skipgc") === "t") store.del("skipgc"); else store.set("skipgc", "t"); skipNote(); return; }
+  if (e.target.closest("#lockbtn")){ PW = null; DATA = null; store.del("an-pw", true); $("#dash").hidden = true; $("#dash").innerHTML = ""; $("#tools").hidden = true; $("#lock").hidden = false; $("#pw").value = ""; showMsg(""); return; }
+  if (e.target.closest("#refresh")){
+    const b = $("#refresh"); b.disabled = true; b.textContent = "Checking…";
+    try { const env = await fetchEnv(); if (env && env.updated !== ENV.updated){ ENV = env; DATA = prep(await decryptEnv(ENV, PW)); } render(); }
+    catch (err) { alertLine("Couldn't refresh: " + (err.message || err)); }
+    finally { b.disabled = false; b.textContent = "Refresh"; }
+  }
+});
+function alertLine(t){ const s = document.querySelector(".head .status"); if (s) s.textContent = t; }
+(async () => {
+  skipNote();
+  $("#skipme").checked = store.get("skipgc") !== "f";
+  try {
+    ENV = await fetchEnv();
+    $("#lockstatus").textContent = ENV ? "Data last updated " + ago(ENV.updated) + "." : "No data yet: the hourly job hasn't run with your secrets.";
+  } catch (e) { $("#lockstatus").textContent = "Couldn't reach the data file (" + e.message + ")."; }
+  const saved = store.get("an-pw", true);
+  if (saved && ENV) await unlock(saved, true);
+  else $("#pw").focus();
+})();
+</script>
+</body>
+</html>

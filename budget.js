@@ -388,7 +388,7 @@ document.addEventListener("click", e => {
   if (!t.closest("#budget")) return;
   const add = t.closest("[data-badd]"); if (add){ bAddFromSearch(add.dataset.badd); return; }
   if (!t.closest("#budget .searchbox")) { const bx = document.getElementById("bsugg"); if (bx) bx.hidden = true; }
-  const del = t.closest("[data-bdel]"); if (del){ BS.courses.splice(+del.dataset.bdel, 1); bUpdate(true); return; }
+  const del = t.closest("[data-bdel]"); if (del){ const gone = BS.courses.splice(+del.dataset.bdel, 1)[0]; if (gone && typeof AN !== "undefined") AN.event("budget-remove", gone.c); bUpdate(true); return; }
   const rs = t.closest("[data-breset]"); if (rs){ BS.courses[+rs.dataset.breset].ov = null; bUpdate(true); return; }
   const bs = t.closest("[data-basis]"); if (bs){ BS.basis = bs.dataset.basis; bSyncSettings(); bUpdate(true); return; }
   const fq = t.closest("[data-freq]"); if (fq){ BS.freq = +fq.dataset.freq; bSyncSettings(); bUpdate(false); return; }
@@ -460,7 +460,7 @@ function sRender(){
   if (sBuilt) return;
   const host = document.getElementById("savings");
   const link = ([l, u]) => u.startsWith("#") ? '<a href="' + esc(u) + '" data-go="' + esc(u.slice(1)) + '">' + esc(l) + "</a>" : '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(l) + " ↗</a>";
-  const card = c => '<div class="card bp-res"><div>' + (c.tag ? '<span class="tag ' + c.tag[1] + '">' + esc(c.tag[0]) + "</span>" : "") + "</div><h3>" + esc(c.t) + "</h3><p>" + esc(c.p) + "</p>" +
+  const card = c => '<div class="card bp-res" data-res="' + esc(c.t) + '"><div>' + (c.tag ? '<span class="tag ' + c.tag[1] + '">' + esc(c.tag[0]) + "</span>" : "") + "</div><h3>" + esc(c.t) + "</h3><p>" + esc(c.p) + "</p>" +
     (c.links || c.contact ? '<div class="foot">' + (c.links || []).map(link).join("") + (c.contact ? '<span class="contact">' + esc(c.contact) + "</span>" : "") + "</div>" : "") + "</div>";
   const est = (T, k) => T.est.includes(k) ? ' <span class="tag">estimate</span>' : "";
   const row = (T, k, label) => '<div class="row"><span>' + label + '</span><span class="mono">' + BD.wmd(BD.parse(T[k])) + est(T, k) + "</span></div>";

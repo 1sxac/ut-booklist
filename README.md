@@ -9,6 +9,7 @@ Unofficial student project, not affiliated with UT Austin or the University Co-o
 | File | What it is |
 |---|---|
 | `index.html` | The website |
+| `admin.html` | Private analytics page (password-protected); not linked from the site |
 | `budget.js` | The **Your budget** and **Cheaper materials** tabs, including the UT dates and dollar figures they use |
 | `data.json` | Courses, sections, books and prices (University Co-op Fall 2026 book list, pulled Oct 13, 2026) |
 | `syllabi.json` | Materials excerpts from public UT syllabi |
@@ -26,9 +27,20 @@ The **Update survey results** workflow (`.github/workflows/update-survey.yml`) r
 
 It reads the responses from the `SURVEY_CSV_URL` repository variable (Settings → Secrets and variables → Actions → Variables). Responses that can't be matched to a course are skipped. Asking for the course code on the form (e.g. GOV 364V) makes matching reliable.
 
-## Visit counts
+## Visit counts and the private analytics page
 
-The site counts page views with [GoatCounter](https://www.goatcounter.com) (no cookies, no personal data). Each course page is counted as `/course/<code>` and each department as `/major/<dept>`, so the dashboard at **utbooklist.goatcounter.com** ranks the most-viewed courses. Events also record searches that found nothing (`search-no-results/...`) and clicks out to the Co-op, VitalSource and syllabi (`co-op-link/<course>` and so on).
+The site counts page views and events with [GoatCounter](https://www.goatcounter.com) (no cookies, no personal data): each course page as `/course/<code>`, each department as `/major/<dept>`, plus `/budget` and `/cheaper-materials`. Events: `search/<what was typed>`, `search-no-results/<term>`, `section-pick/<course>`, `co-op-link/<course>` (also `vitalsource-link`, `coursepack-link`, `syllabus-link`), `resource-link/<resource>`, `budget-add/<course>` and `budget-remove/<course>`.
+
+**admin.html** shows it all on the site itself: visitors and page views over time, most-viewed courses and departments, searches, clicks out, budget use, traffic sources, devices, locations and time of day, for the last 7, 30 or 90 days or all time, with CSV downloads. Open `https://1sxac.github.io/ut-booklist/admin.html` and enter the analytics password.
+
+How it works: the **Update analytics** workflow (`.github/workflows/update-analytics.yml`) runs every hour. It exports every pageview and event from GoatCounter, drops bots, encrypts the result with the analytics password (AES-256-GCM), and saves it to the `analytics-data` branch (one commit, replaced each time). admin.html downloads that file and decrypts it in the browser. Without the password the file can't be read.
+
+Setup, once (Settings → Secrets and variables → Actions → Secrets → New repository secret):
+
+| Secret | What to put in it |
+|---|---|
+| `GOATCOUNTER_TOKEN` | A GoatCounter API key that can export data (utbooklist.goatcounter.com → your name in the top menu → API) |
+| `ANALYTICS_PASSWORD` | The password you'll type on admin.html (8+ characters). Changing it later just takes effect on the next hourly run. |
 
 ## Updating course data
 
