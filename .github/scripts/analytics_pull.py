@@ -174,7 +174,7 @@ def main():
     if '--csv' in opt:
         text = open(opt['--csv'], encoding='utf-8-sig').read()
     else:
-        token = os.environ.get('GOATCOUNTER_TOKEN', '')
+        token = os.environ.get('GOATCOUNTER_TOKEN', '').strip()   # pasted keys often carry a stray space or line break
         if not token:
             raise SystemExit('GOATCOUNTER_TOKEN is not set')
         text, why = export_csv(code, token)
@@ -199,4 +199,16 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    # Report failures as a GitHub annotation so the reason shows on the run's summary page
+    # (and through the API) without opening the log. Messages never include the key or password.
+    try:
+        main()
+    except SystemExit as e:
+        if e.code not in (None, 0):
+            print('::error title=Analytics update failed::%s' % str(e.code).replace('\n', ' ')[:900])
+        raise
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print('::error title=Analytics update failed::%s: %s' % (type(e).__name__, str(e).replace('\n', ' ')[:900]))
+        sys.exit(1)
