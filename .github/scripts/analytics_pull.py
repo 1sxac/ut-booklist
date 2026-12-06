@@ -35,6 +35,9 @@ def api(method, url, token, body=None):
         return r.status, r.read()
 
 
+EXPORT_INFO = {}
+
+
 def export_csv(code, token):
     base = 'https://%s.goatcounter.com/api/v0' % code
     try:
@@ -75,6 +78,7 @@ def export_csv(code, token):
         data = gzip.decompress(data)
     text = data.decode('utf-8-sig')
     print('download: HTTP %s, %d bytes' % (status, len(text)))
+    EXPORT_INFO['text'] = '%s; download HTTP %s, %d bytes' % (info, status, len(text))
     if not text.strip():
         if str(ex.get('num_rows')) == '0':
             return '', None
@@ -200,7 +204,9 @@ def main():
         if text is None:
             out_status('skipped', why); return
     data = compact(text, code)
-    print('rows %d, pages/events %d, sessions %d' % (len(data['rows']), len(data['dict']['path']), len({r[3] for r in data['rows']})))
+    summary = 'rows %d, pages/events %d, sessions %d' % (len(data['rows']), len(data['dict']['path']), len({r[3] for r in data['rows']}))
+    print(summary)
+    print('::notice title=Analytics data::%s; %s' % (summary, EXPORT_INFO.get('text', 'from a local CSV')))
     prev_path = opt.get('--previous')
     if prev_path and os.path.exists(prev_path) and os.path.getsize(prev_path) > 0:
         try:
