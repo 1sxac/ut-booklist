@@ -57,10 +57,29 @@ def export_csv(code, token):
         ex = json.loads(api('GET', '%s/export/%s' % (base, eid), token)[1])
     else:
         raise SystemExit('GoatCounter export did not finish in time')
-    status, data = api('GET', '%s/export/%s/download' % (base, eid), token)
+    info = 'export %s: %s rows, %s MB, finished %s' % (eid, ex.get('num_rows'), ex.get('size'), ex.get('finished_at'))
+    print(info)
+    # The file can lag a moment behind "finished"; GoatCounter answers 202 (or nothing) until it's ready.
+    data, status = b'', 0
+    for _ in range(20):
+        try:
+            status, data = api('GET', '%s/export/%s/download' % (base, eid), token)
+        except urllib.error.HTTPError as e:
+            status, data = e.code, b''
+            if e.code not in (202, 404):
+                raise SystemExit('GoatCounter download failed (%d): %s' % (e.code, e.read().decode('utf-8', 'replace')[:300]))
+        if status == 200 and data.strip():
+            break
+        time.sleep(3)
     if data[:2] == b'\x1f\x8b':
         data = gzip.decompress(data)
-    return data.decode('utf-8-sig'), None
+    text = data.decode('utf-8-sig')
+    print('download: HTTP %s, %d bytes' % (status, len(text)))
+    if not text.strip():
+        if str(ex.get('num_rows')) == '0':
+            return '', None
+        raise SystemExit('GoatCounter returned an empty export file (%s; download HTTP %s)' % (info, status))
+    return text, None
 
 
 def short_name(s):
@@ -96,7 +115,7 @@ def ref_name(ref, scheme):
 
 def compact(text, code):
     rd = csv.reader(io.StringIO(text))
-    header = next(rd)
+    header = next(rd, None) or ['2,Path']        # an empty export: no visits recorded yet
     version = header[0][:1]
     names = [h.split(',', 1)[1] if i == 0 and ',' in h else h for i, h in enumerate(header)]
     ix = {n.strip().lower(): i for i, n in enumerate(names)}
