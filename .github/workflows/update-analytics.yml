@@ -1,9 +1,10 @@
-# Pulls every GoatCounter pageview and event, locks the data with the analytics password, and
-# saves it to the analytics-data branch, where the private analytics page (admin.html) reads it.
-# Runs every hour (GoatCounter allows one export per hour) and from Actions -> Run workflow.
+# Pulls the site's GoatCounter stats (all of its history: pages, events, referrers, browsers,
+# locations), locks the data with the analytics password, and saves it to the analytics-data
+# branch, where the private analytics page (admin.html) reads it.
+# Runs every hour and from Actions -> Run workflow.
 #
 # Setup (Settings -> Secrets and variables -> Actions -> Secrets -> New repository secret):
-#   GOATCOUNTER_TOKEN   a GoatCounter API key that is allowed to export (utbooklist.goatcounter.com -> your name -> API)
+#   GOATCOUNTER_TOKEN   a GoatCounter API key with "Read statistics" (utbooklist.goatcounter.com -> Settings -> API)
 #   ANALYTICS_PASSWORD  the password you'll type on admin.html (8+ characters)
 #
 # The analytics-data branch only ever holds one commit (it is replaced each time), so the repo
